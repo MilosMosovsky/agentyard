@@ -364,6 +364,18 @@ func TestUsageSessions(t *testing.T) {
 	if uses := newUsage(map[int]*useProcess{5700: {pid: 5700, raw: t.TempDir()}}, -1, dir).of(t.TempDir()); len(uses) != 1 || uses[0].Unchecked == "" {
 		t.Fatalf("half-written live session: %+v", uses)
 	}
+	// A file rewritten shorter without truncation keeps the old tail after a
+	// whole object. The object is read; the tail does not make every worktree
+	// unchecked.
+	b, _ := json.Marshal(liveSession{PID: 5700, ID: id, ProcStart: start.Add(-time.Hour).UTC().Format(processStartLayout)})
+	os.WriteFile(filepath.Join(dir, "sessions", "5700.json"), append(b, []byte(`0}}`)...), 0o644)
+	u := newUsage(map[int]*useProcess{5700: {pid: 5700, raw: t.TempDir()}}, -1, dir)
+	if uses := u.of(t.TempDir()); len(uses) != 0 {
+		t.Fatalf("trailing bytes made an unrelated worktree unchecked: %+v", uses)
+	}
+	if use := usePID(u.of(path), 5700); use == nil || !use.Owner {
+		t.Fatalf("session with trailing bytes was not read: %+v", use)
+	}
 }
 
 func TestUsageLiveSessionProcess(t *testing.T) {
