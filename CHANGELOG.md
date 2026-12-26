@@ -6,6 +6,11 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- A Claude Code session file with leftover bytes after its JSON object no longer marks every worktree
+  as "in use (could not check)". The object is read and the leftover bytes are ignored.
+
 ## [0.18.0] - 2026-11-17
 
 ### Added
