@@ -160,10 +160,10 @@ this order:
 | **Checks failing** | any check failed | the failing checks, by name |
 | **Changes requested** | a reviewer asked for changes | who asked |
 | **Checks pending** | checks are still running | how many |
-| **Awaiting review** | approval is missing or a review is required | who it is waiting on |
+| **Awaiting review** | a required or requested review is missing | who it is waiting on |
 | **Behind base** | the branch is out of date | update the branch |
 | **Blocked** | branch protection is not satisfied | |
-| **Ready to merge** | approved, passing checks, and GitHub confirms a clean merge; not draft or queued | who approved it |
+| **Ready to merge** | approved or no review required, passing checks, and GitHub confirms a clean merge; not draft or queued | who approved it |
 | **Checks unconfirmed** | passing checks are not confirmed | missing check evidence |
 | **Mergeability unknown** | GitHub has not confirmed a clean merge | missing merge evidence |
 
@@ -180,8 +180,9 @@ open the PR directly. On a phone, selection opens the reader with a **Back to pu
 Use **Ready**, **Failing**, **Awaiting review**, and **Drafts** above the list for quick status views.
 Counts respect the current search and repository scope. **Filter** adds checks running, needs-action,
 and queued views, plus multiple selections. Statuses can overlap: a failing draft appears in both
-Failing and Drafts. Ready requires explicit approval, at least one passing check, a successful check
-rollup with no failures or pending checks, and confirmed clean mergeability.
+Failing and Drafts. Ready requires approval (unless the repository requires no review and none
+is pending), at least one passing check, a successful check rollup with no failures or pending
+checks, and confirmed clean mergeability.
 
 **Overview** opens a searchable repository/status matrix without replacing the default PR list.
 It shows all open PRs; click a repository or count to open those matching PRs. On phones, the matrix
