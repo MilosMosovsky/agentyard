@@ -6,6 +6,8 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.18.1] - 2026-12-26
+
 ### Fixed
 
 - A Claude Code session file with leftover bytes after its JSON object no longer marks every worktree
@@ -525,7 +527,7 @@ First public release.
 - Single zero-dependency Go binary (around 20 MB RAM); Homebrew cask, release archives for macOS and
   Linux, and `scripts/install.sh`.
 
-[Unreleased]: https://github.com/MilosMosovsky/agentyard/compare/v0.18.0...HEAD
+[Unreleased]: https://github.com/MilosMosovsky/agentyard/compare/v0.18.1...HEAD
 [0.15.0]: https://github.com/MilosMosovsky/agentyard/compare/v0.14.0...v0.15.0
 [0.14.0]: https://github.com/MilosMosovsky/agentyard/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/MilosMosovsky/agentyard/compare/v0.12.1...v0.13.0
