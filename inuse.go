@@ -11,6 +11,7 @@ package main
 // delete, or removed, on a partial picture.
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -129,6 +130,13 @@ func newUsage(processes map[int]*useProcess, self int, claudeDirs ...string) *us
 	return u
 }
 
+// decodeSession reads the first JSON object in a session file and ignores
+// whatever follows it. Claude Code can rewrite a file shorter than before
+// without truncating it, which leaves the tail of the old object behind.
+func decodeSession(b []byte, s *liveSession) error {
+	return json.NewDecoder(bytes.NewReader(b)).Decode(s)
+}
+
 func (u *usage) readSessions(dir string) {
 	processes := u.processes
 	entries, err := os.ReadDir(dir)
@@ -149,12 +157,12 @@ func (u *usage) readSessions(dir string) {
 			continue
 		}
 		var s liveSession
-		if json.Unmarshal(b, &s) != nil {
+		if decodeSession(b, &s) != nil {
 			// Claude Code rewrites these on every status change: read it once more.
 			time.Sleep(50 * time.Millisecond)
 			b, _ = os.ReadFile(filepath.Join(dir, name))
 		}
-		if json.Unmarshal(b, &s) != nil {
+		if decodeSession(b, &s) != nil {
 			// Half-written, or not Claude Code's: it can still be a live session.
 			if pid, err := strconv.Atoi(strings.TrimSuffix(name, ".json")); err == nil && processes[pid] != nil && !u.ignored[pid] {
 				u.incomplete = "cannot read Claude Code session " + name

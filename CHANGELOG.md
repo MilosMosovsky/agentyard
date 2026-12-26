@@ -8,6 +8,8 @@ All notable changes are documented here. The format follows
 
 ### Fixed
 
+- A Claude Code session file with leftover bytes after its JSON object no longer marks every worktree
+  as "in use (could not check)". The object is read and the leftover bytes are ignored.
 - A pull request in a repository that requires no review was shown as "Awaiting review, approval not
   confirmed" although it could be merged. With passing checks and a clean merge it is now "Ready to
   merge". A requested review or requested changes still hold it back.
