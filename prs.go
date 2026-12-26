@@ -76,10 +76,31 @@ func (pr *TrackedPR) hasPendingChecks() bool {
 	return pr.Checks.Pending > 0 || pendingStates[pr.Checks.State]
 }
 
+// changesRequested also reads the reviews themselves: without a review rule
+// GitHub can leave the decision empty.
+func (pr *TrackedPR) changesRequested() bool {
+	return pr.ReviewDecision == "CHANGES_REQUESTED" || (pr.ReviewDecision == "" && len(pr.ChangesBy) > 0)
+}
+
+// awaitingReview is the one reading of a missing approval. GitHub leaves the
+// decision empty when the repository requires no review; then only a reviewer
+// who was asked and has not answered is still awaited.
+func (pr *TrackedPR) awaitingReview() bool {
+	switch pr.ReviewDecision {
+	case "APPROVED":
+		return false
+	case "":
+		return !pr.changesRequested() && len(pr.Waiting) > 0
+	}
+	return !pr.changesRequested()
+}
+
 // ReadyToMerge is deliberately conservative: absent evidence is not a green light.
+// An empty review decision counts only because CLEAN is GitHub's own word that
+// nothing, a required review included, blocks the merge.
 func (pr *TrackedPR) ReadyToMerge() bool {
 	return !pr.IsDraft && pr.QueuePosition == 0 && pr.Mergeable == "MERGEABLE" &&
-		pr.MergeState == "CLEAN" && pr.ReviewDecision == "APPROVED" &&
+		pr.MergeState == "CLEAN" && !pr.changesRequested() && !pr.awaitingReview() &&
 		pr.Checks.State == "SUCCESS" && pr.Checks.Passed > 0 &&
 		!pr.hasFailingChecks() && !pr.hasPendingChecks()
 }
@@ -94,7 +115,7 @@ func (pr *TrackedPR) Facets() []string {
 	if pr.hasFailingChecks() {
 		facets = append(facets, "failing")
 	}
-	if !pr.IsDraft && pr.QueuePosition == 0 && pr.ReviewDecision != "APPROVED" && pr.ReviewDecision != "CHANGES_REQUESTED" {
+	if !pr.IsDraft && pr.QueuePosition == 0 && pr.awaitingReview() {
 		facets = append(facets, "review")
 	}
 	if pr.hasPendingChecks() {
@@ -103,7 +124,7 @@ func (pr *TrackedPR) Facets() []string {
 	if pr.IsDraft {
 		facets = append(facets, "draft")
 	}
-	if pr.hasFailingChecks() || pr.Mergeable == "CONFLICTING" || pr.MergeState == "DIRTY" || pr.MergeState == "BLOCKED" || pr.ReviewDecision == "CHANGES_REQUESTED" {
+	if pr.hasFailingChecks() || pr.Mergeable == "CONFLICTING" || pr.MergeState == "DIRTY" || pr.MergeState == "BLOCKED" || pr.changesRequested() {
 		facets = append(facets, "action")
 	}
 	if pr.QueuePosition > 0 {
@@ -434,6 +455,12 @@ func deriveState(pr *TrackedPR) {
 		}
 		return strings.Join(pr.Checks.Failing, ", ")
 	}
+	awaitReview := func() {
+		pr.State, pr.Tone, pr.Why = "Awaiting review", "warn", "no approval yet"
+		if len(pr.Waiting) > 0 {
+			pr.Why = "waiting on " + strings.Join(pr.Waiting, ", ")
+		}
+	}
 	switch {
 	case pr.QueuePosition > 0:
 		pr.State, pr.Tone, pr.Why = "In merge queue", "info", fmt.Sprintf("position %d", pr.QueuePosition)
@@ -443,29 +470,26 @@ func deriveState(pr *TrackedPR) {
 		pr.State, pr.Tone, pr.Why = "Conflicts", "bad", "rebase onto the base branch"
 	case pr.hasFailingChecks():
 		pr.State, pr.Tone, pr.Why = "Checks failing", "bad", failing()
-	case pr.ReviewDecision == "CHANGES_REQUESTED":
+	case pr.changesRequested():
 		pr.State, pr.Tone, pr.Why = "Changes requested", "bad", "by "+strings.Join(pr.ChangesBy, ", ")
 	case pr.hasPendingChecks():
 		pr.State, pr.Tone, pr.Why = "Checks running", "warn", fmt.Sprintf("%d pending", pr.Checks.Pending)
 		if pr.Checks.Pending == 0 {
 			pr.Why = "checks in progress"
 		}
-	case pr.ReviewDecision == "REVIEW_REQUIRED":
-		pr.State, pr.Tone, pr.Why = "Awaiting review", "warn", "no approval yet"
-		if len(pr.Waiting) > 0 {
-			pr.Why = "waiting on " + strings.Join(pr.Waiting, ", ")
-		}
+	case pr.ReviewDecision != "" && pr.awaitingReview():
+		awaitReview()
 	case pr.MergeState == "BEHIND":
 		pr.State, pr.Tone, pr.Why = "Behind base", "warn", "update the branch"
 	case pr.MergeState == "BLOCKED":
 		pr.State, pr.Tone, pr.Why = "Blocked", "warn", "branch protection not satisfied"
+	case pr.awaitingReview(): // asked for but not required: what GitHub blocks on is named first
+		awaitReview()
 	case pr.ReadyToMerge():
 		pr.State, pr.Tone, pr.Why = "Ready to merge", "ok", "checks green"
 		if len(pr.Approvers) > 0 {
 			pr.Why = "approved by " + strings.Join(pr.Approvers, ", ")
 		}
-	case pr.ReviewDecision != "APPROVED":
-		pr.State, pr.Tone, pr.Why = "Awaiting review", "warn", "approval not confirmed"
 	case pr.Checks.State != "SUCCESS" || pr.Checks.Passed == 0:
 		pr.State, pr.Tone, pr.Why = "Checks unconfirmed", "warn", "passing checks not confirmed"
 	default:

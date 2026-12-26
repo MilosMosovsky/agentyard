@@ -22,7 +22,10 @@ func TestReadyToMergeRequiresPositiveEvidence(t *testing.T) {
 		{"behind", func(pr *TrackedPR) { pr.MergeState = "BEHIND" }},
 		{"blocked", func(pr *TrackedPR) { pr.MergeState = "BLOCKED" }},
 		{"merge state unknown", func(pr *TrackedPR) { pr.MergeState = "UNKNOWN" }},
-		{"approval absent", func(pr *TrackedPR) { pr.ReviewDecision = "" }},
+		{"no review rule, blocked", func(pr *TrackedPR) { pr.ReviewDecision, pr.MergeState = "", "BLOCKED" }},
+		{"no review rule, merge state unknown", func(pr *TrackedPR) { pr.ReviewDecision, pr.MergeState = "", "UNKNOWN" }},
+		{"no review rule, reviewer asked", func(pr *TrackedPR) { pr.ReviewDecision, pr.Waiting = "", []string{"sam"} }},
+		{"no review rule, changes requested", func(pr *TrackedPR) { pr.ReviewDecision, pr.ChangesBy = "", []string{"sam"} }},
 		{"review required", func(pr *TrackedPR) { pr.ReviewDecision = "REVIEW_REQUIRED" }},
 		{"changes requested", func(pr *TrackedPR) { pr.ReviewDecision = "CHANGES_REQUESTED" }},
 		{"rollup absent", func(pr *TrackedPR) { pr.Checks.State = "" }},
@@ -45,6 +48,18 @@ func TestReadyToMergeRequiresPositiveEvidence(t *testing.T) {
 				t.Fatalf("incomplete or blocking evidence was marked ready: %+v", pr)
 			}
 		})
+	}
+}
+
+// GitHub sends an empty review decision for a repository that requires no review.
+func TestReadyToMergeWithoutReviewRule(t *testing.T) {
+	pr := TrackedPR{Mergeable: "MERGEABLE", MergeState: "CLEAN", Checks: CheckSummary{State: "SUCCESS", Passed: 2}}
+	deriveState(&pr)
+	if pr.State != "Ready to merge" || pr.Why != "checks green" || !slices.Equal(pr.Facets(), []string{"ready"}) {
+		t.Fatalf("got %s %q %v, want Ready to merge", pr.State, pr.Why, pr.Facets())
+	}
+	if item := trainLane(&pr, time.Now(), 0); item.Lane != "merge" {
+		t.Fatalf("got lane %s, want merge", item.Lane)
 	}
 }
 
@@ -111,6 +126,9 @@ func TestPRFacetsPreserveOverlappingEvidence(t *testing.T) {
 		{"rollup pending without counts", TrackedPR{ReviewDecision: "APPROVED", Checks: CheckSummary{State: "PENDING"}}, []string{"pending"}},
 		{"queued", TrackedPR{QueuePosition: 1}, []string{"queue"}},
 		{"changes requested", TrackedPR{ReviewDecision: "CHANGES_REQUESTED"}, []string{"action"}},
+		{"changes requested without a review rule", TrackedPR{ChangesBy: []string{"sam"}}, []string{"action"}},
+		{"reviewer asked without a review rule", TrackedPR{Waiting: []string{"sam"}}, []string{"review"}},
+		{"no review rule", TrackedPR{}, nil},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

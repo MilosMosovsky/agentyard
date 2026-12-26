@@ -397,7 +397,11 @@ func TestDeriveStatePrecedence(t *testing.T) {
 		{"behind", TrackedPR{ReviewDecision: "APPROVED", MergeState: "BEHIND"}, "Behind base", "update the branch"},
 		{"blocked", TrackedPR{MergeState: "BLOCKED"}, "Blocked", "branch protection not satisfied"},
 		{"ready, approved", TrackedPR{ReviewDecision: "APPROVED", Approvers: []string{"priya"}, Mergeable: "MERGEABLE", MergeState: "CLEAN", Checks: CheckSummary{State: "SUCCESS", Passed: 3}}, "Ready to merge", "approved by priya"},
-		{"no approval evidence", TrackedPR{}, "Awaiting review", "approval not confirmed"},
+		{"no review rule, no evidence", TrackedPR{}, "Checks unconfirmed", "passing checks not confirmed"},
+		{"no review rule, no merge evidence", TrackedPR{Checks: CheckSummary{State: "SUCCESS", Passed: 2}}, "Mergeability unknown", "GitHub has not confirmed this can merge"},
+		{"no review rule, reviewer asked", TrackedPR{Waiting: []string{"jlee"}}, "Awaiting review", "waiting on jlee"},
+		{"no review rule, blocked beats reviewer asked", TrackedPR{MergeState: "BLOCKED", Waiting: []string{"jlee"}}, "Blocked", "branch protection not satisfied"},
+		{"no review rule, changes requested", TrackedPR{ChangesBy: []string{"a"}}, "Changes requested", "by a"},
 		{"no check evidence", TrackedPR{ReviewDecision: "APPROVED"}, "Checks unconfirmed", "passing checks not confirmed"},
 		{"no merge evidence", TrackedPR{ReviewDecision: "APPROVED", Checks: CheckSummary{State: "SUCCESS", Passed: 2}}, "Mergeability unknown", "GitHub has not confirmed this can merge"},
 	}
