@@ -696,15 +696,15 @@ until then.
 
 ```console
 $ agentyard slim install      # from now on, do it for every new worktree
-$ agentyard slim run -all     # once, for the worktrees you already have
-$ agentyard slim run PATH     # or for one of them
+$ agentyard slim run PATH     # for a worktree you already have, while nothing works in it
+$ agentyard slim run -all     # or for all of them, on the same condition
 $ agentyard slim status       # is it on, and where is the log
 $ agentyard slim uninstall    # stop doing it; slimmed worktrees stay as they are
 ```
 
 `install` adds a `post-checkout` hook to your global git config. It needs git 2.54 or newer and runs
 next to the hooks a repository already has, so it works for every `git worktree add`, whether you, an agent or an app runs it. The command
-returns when the sharing is done, or after 30 seconds at most. Results go to `~/Library/Logs/agentyard-slim.log`.
+returns when the sharing is done, or gives up on the rest after 20 seconds. Results go to `~/Library/Logs/agentyard-slim.log`.
 
 Claude Code turns git hooks off for the worktrees it makes itself (`--worktree`, isolated subagents,
 `EnterWorktree`). Its own hooks run before Claude starts working there, once per new worktree. Add them to `~/.claude/settings.json` for those:
@@ -712,9 +712,9 @@ Claude Code turns git hooks off for the worktrees it makes itself (`--worktree`,
 ```json
 {
   "hooks": {
-    "SessionStart": [{ "hooks": [{ "type": "command", "command": "agentyard slim hook claude", "timeout": 60 }] }],
-    "SubagentStart": [{ "hooks": [{ "type": "command", "command": "agentyard slim hook claude", "timeout": 60 }] }],
-    "PostToolUse": [{ "matcher": "EnterWorktree", "hooks": [{ "type": "command", "command": "agentyard slim hook claude", "timeout": 60 }] }]
+    "SessionStart": [{ "hooks": [{ "type": "command", "command": "agentyard slim hook claude || true", "timeout": 60 }] }],
+    "SubagentStart": [{ "hooks": [{ "type": "command", "command": "agentyard slim hook claude || true", "timeout": 60 }] }],
+    "PostToolUse": [{ "matcher": "EnterWorktree", "hooks": [{ "type": "command", "command": "agentyard slim hook claude || true", "timeout": 60 }] }]
   }
 }
 ```

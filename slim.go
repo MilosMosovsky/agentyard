@@ -36,7 +36,7 @@ const (
 	slimMark = "agentyard-slimmed"
 	// slimBudget bounds how long a hook may hold up a new worktree. Whatever is
 	// not shared by then stays an ordinary file.
-	slimBudget = 30 * time.Second
+	slimBudget = 20 * time.Second
 	// slimFresh is how old a worktree may be for Claude's hook to touch it.
 	slimFresh = 2 * time.Minute
 )
@@ -46,6 +46,15 @@ func slimLogPath() string { return filepath.Join(home, "Library", "Logs", "agent
 func runSlim(args []string) error {
 	if len(args) == 0 {
 		return errors.New(slimUsage)
+	}
+	if args[0] == "hook" || args[0] == "run" {
+		// Git exports GIT_DIR and friends to hooks, and a shell can have them set
+		// too; the worktree's path alone says which repository is meant.
+		for _, kv := range os.Environ() {
+			if name, _, _ := strings.Cut(kv, "="); strings.HasPrefix(name, "GIT_") {
+				os.Unsetenv(name)
+			}
+		}
 	}
 	if args[0] == "hook" { // called by git, so it never reports an error
 		slimHook(args[1:])
@@ -77,7 +86,7 @@ func runSlim(args []string) error {
 
 func runSlimNow(args []string) error {
 	f := newFlags("slim run", "slim run [-all] [path ...]")
-	all := f.Bool("all", false, "every linked worktree of every repository under the installed agent's root")
+	all := f.Bool("all", false, "every linked worktree of every repository under the installed agent's root; only while nothing is working in them")
 	if err := f.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
 			return err
@@ -253,9 +262,13 @@ func slimWorktree(dir string, budget time.Duration) (slimReport, error) {
 	wg.Wait()
 
 	if rep.Cloned > 0 {
+		refresh := 5 * time.Minute
+		if budget > 0 {
+			refresh = budget
+		}
 		// New inodes make git read every file again once. Do it here, with
 		// optional locks on, so git saves what it learned.
-		runEnv(5*time.Minute, top, []string{"GIT_OPTIONAL_LOCKS=1"}, "git", "status", "--porcelain", "--untracked-files=no", "--ignore-submodules=all")
+		runEnv(refresh, top, []string{"GIT_OPTIONAL_LOCKS=1"}, "git", "status", "--porcelain", "--untracked-files=no", "--ignore-submodules=all")
 	}
 	rep.Took = time.Since(start)
 	return rep, lost
@@ -337,8 +350,10 @@ func shareFile(src, dst, scratch string) (int64, slimResult, error) {
 	// moved on as well.
 	if old, err := os.Lstat(scratch); err != nil || !untouched(before, old) {
 		if now, err := os.Lstat(dst); err == nil && untouched(clone, now) && swapFiles(scratch, dst) == nil {
-			os.Remove(scratch)
-			return 0, slimKept, nil
+			if back, err := os.Lstat(scratch); err == nil && untouched(clone, back) {
+				os.Remove(scratch)
+				return 0, slimKept, nil
+			}
 		}
 		return 0, slimKept, fmt.Errorf("%s was changed at the same moment; its other version is in %s", tilde(dst), scratch)
 	}
@@ -424,12 +439,6 @@ func slimHook(args []string) {
 		return
 	}
 	mark.Close()
-	// Git exports GIT_DIR and friends to hooks; the worktree's path says enough.
-	for _, kv := range os.Environ() {
-		if name, _, _ := strings.Cut(kv, "="); strings.HasPrefix(name, "GIT_") {
-			os.Unsetenv(name)
-		}
-	}
 	rep, err := slimWorktree(top, slimBudget)
 	out, logErr := os.OpenFile(slimLogPath(), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
 	if logErr != nil {
@@ -500,7 +509,7 @@ func installSlimHook() error {
 		return errors.New("this git does not run hooks from its config; git 2.54 or newer is needed")
 	}
 	fmt.Println("New worktrees of every repository now share unchanged files with their main checkout.")
-	fmt.Println("Run `agentyard slim run -all` once for the ones you already have.")
+	fmt.Println("For the ones you already have, run `agentyard slim run PATH` while nothing is working in them.")
 	return nil
 }
 
