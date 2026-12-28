@@ -6,6 +6,13 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `agentyard slim` (macOS) lets a worktree share its unchanged tracked files with the main checkout
+  through APFS clones, so they take no second copy on disk. `slim install` does it for every new
+  worktree through a global git hook (git 2.54 or newer), `slim hook claude` for the ones Claude Code
+  makes, and `slim run` for existing, idle ones.
+
 ## [0.18.1] - 2026-12-26
 
 ### Fixed

@@ -57,6 +57,7 @@ Commands:
   serve       run the dashboard in the foreground
   mcp         let your AI query and clean up worktrees (MCP over stdio)
   remove      remove worktrees that are safe to delete, re-checked first
+  slim        share unchanged worktree files with the main checkout (run | install | uninstall | status)
   autoclean   run scheduled cleanup now, or read its log (run | log [-n N])
   version     print the version
   help        show this help
@@ -88,6 +89,8 @@ func main() {
 		err = runMCP(args)
 	case "remove":
 		err = runRemove(args)
+	case "slim":
+		err = runSlim(args)
 	case "autoclean":
 		err = runAutoclean(args)
 	default:

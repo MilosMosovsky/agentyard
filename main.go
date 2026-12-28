@@ -371,7 +371,18 @@ type wtEntry struct {
 	prunable          bool
 }
 
+// listWorktrees is allWorktrees without the main checkout.
 func listWorktrees(repo string) ([]wtEntry, error) {
+	list, err := allWorktrees(repo)
+	if len(list) > 0 {
+		list = list[1:]
+	}
+	return list, err
+}
+
+// allWorktrees lists the main checkout first (without a path if the repository
+// is bare), then every linked worktree.
+func allWorktrees(repo string) ([]wtEntry, error) {
 	out, err := git(repo, "worktree", "list", "--porcelain")
 	if err != nil {
 		return nil, err
@@ -397,9 +408,6 @@ func listWorktrees(repo string) ([]wtEntry, error) {
 			}
 		}
 		list = append(list, e)
-	}
-	if len(list) > 0 {
-		list = list[1:] // first entry is the main working tree
 	}
 	return list, nil
 }
