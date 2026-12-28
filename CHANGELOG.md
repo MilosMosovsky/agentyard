@@ -6,6 +6,8 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.19.0] - 2026-12-28
+
 ### Added
 
 - `agentyard slim` (macOS) lets a worktree share its unchanged tracked files with the main checkout
@@ -534,7 +536,8 @@ First public release.
 - Single zero-dependency Go binary (around 20 MB RAM); Homebrew cask, release archives for macOS and
   Linux, and `scripts/install.sh`.
 
-[Unreleased]: https://github.com/MilosMosovsky/agentyard/compare/v0.18.1...HEAD
+[Unreleased]: https://github.com/MilosMosovsky/agentyard/compare/v0.19.0...HEAD
+[0.19.0]: https://github.com/MilosMosovsky/agentyard/compare/v0.18.1...v0.19.0
 [0.15.0]: https://github.com/MilosMosovsky/agentyard/compare/v0.14.0...v0.15.0
 [0.14.0]: https://github.com/MilosMosovsky/agentyard/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/MilosMosovsky/agentyard/compare/v0.12.1...v0.13.0
