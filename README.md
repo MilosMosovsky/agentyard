@@ -520,6 +520,7 @@ to that name. The Sessions tab stays on this Mac unless you also pass `--session
 $ agentyard status       # loaded? pid, root, network, URL, version, last scan, log path
 $ agentyard open         # open the dashboard in your browser
 $ agentyard remove PATH  # remove a Safe to delete worktree, re-checked first (-dry-run to only report)
+$ agentyard slim install # new worktrees share unchanged files with the main checkout
 $ agentyard uninstall    # stop it and remove the LaunchAgent
 ```
 
@@ -685,6 +686,49 @@ plan, the minimum idle time, and the existing fresh-scan removal safety checks. 
 still blocks removal. Each removal's audit record includes `files_backup`. Manual CLI, MCP and
 dashboard removals use the same backups and safety checks but do not enter this audit log. Autoclean
 has no shell, file-edit, web, or subagent tool, and uses no permission bypass flags.
+
+## Small worktrees
+
+Git writes a full new copy of every tracked file into each worktree. On macOS, `agentyard slim`
+replaces the files that are identical in the repository's main checkout with APFS clones. A clone is
+a file of its own: editing it, in either place, never changes the other. It takes no extra space
+until then.
+
+```console
+$ agentyard slim install      # from now on, do it for every new worktree
+$ agentyard slim run PATH     # for a worktree you already have, while nothing works in it
+$ agentyard slim run -all     # or for all of them, on the same condition
+$ agentyard slim status       # is it on, and where is the log
+$ agentyard slim uninstall    # stop doing it; slimmed worktrees stay as they are
+```
+
+`install` adds a `post-checkout` hook to your global git config. It needs git 2.54 or newer and runs
+next to the hooks a repository already has, so it works for every `git worktree add`, whether you, an agent or an app runs it. The command
+returns when the sharing is done, or gives up on the rest after 20 seconds. Results go to `~/Library/Logs/agentyard-slim.log`.
+
+Claude Code turns git hooks off for the worktrees it makes itself (`--worktree`, isolated subagents,
+`EnterWorktree`). Its own hooks run before Claude starts working there, once per new worktree. Add them to `~/.claude/settings.json` for those:
+
+```json
+{
+  "hooks": {
+    "SessionStart": [{ "hooks": [{ "type": "command", "command": "agentyard slim hook claude || true", "timeout": 60 }] }],
+    "SubagentStart": [{ "hooks": [{ "type": "command", "command": "agentyard slim hook claude || true", "timeout": 60 }] }],
+    "PostToolUse": [{ "matcher": "EnterWorktree", "hooks": [{ "type": "command", "command": "agentyard slim hook claude || true", "timeout": 60 }] }]
+  }
+}
+```
+
+A file is replaced only after a byte-for-byte comparison, in one atomic swap that keeps its mode and
+modification time. Changed files, untracked files, symlinks, ignored files and files with their own
+extended attributes or flags are left alone. macOS cannot share two existing files in place, so a
+program that is writing to a file at the very moment it is replaced can lose that write. That is why the
+hooks finish before anybody works in the worktree. **Run `slim run` by hand only on worktrees where
+nothing is working.** `node_modules` needs no help: Bun and pnpm
+already clone packages from their cache on APFS, and so does uv for Python.
+
+`du`, and the sizes on the dashboard, count a shared file in full, so they do not get smaller. Free
+disk space does.
 
 ## Configuration
 
